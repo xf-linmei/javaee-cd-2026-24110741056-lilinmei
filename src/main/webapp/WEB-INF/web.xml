@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="http://xmlns.jcp.org/xml/ns/javaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://xmlns.jcp.org/xml/ns/javaee http://xmlns.jcp.org/xml/ns/javaee/web-app_4_0.xsd"
+         version="4.0">
+
+    <display-name>匠集 · 非遗文创电商系统</display-name>
+
+    <!-- ==================================================================
+         0. JSP 全局配置
+         必须显式声明 el-ignored=false：部署描述符版本低于 2.4 时 Tomcat 会禁用 EL，
+         导致 ${user.username}、<s:property value="xxx"/> 相关表达式失效、页面空白。
+         ================================================================== -->
+    <jsp-config>
+        <jsp-property-group>
+            <url-pattern>*.jsp</url-pattern>
+            <page-encoding>UTF-8</page-encoding>
+            <el-ignored>false</el-ignored>
+            <scripting-invalid>false</scripting-invalid>
+        </jsp-property-group>
+    </jsp-config>
+
+    <!-- ==================================================================
+         1. 全局编码过滤器（必须放在所有过滤器最前面）
+         解决表单 POST 中文乱码问题；forceEncoding=true 同时设置响应编码
+         ================================================================== -->
+    <filter>
+        <filter-name>characterEncodingFilter</filter-name>
+        <filter-class>org.springframework.web.filter.CharacterEncodingFilter</filter-class>
+        <init-param>
+            <param-name>encoding</param-name>
+            <param-value>UTF-8</param-value>
+        </init-param>
+        <init-param>
+            <param-name>forceEncoding</param-name>
+            <param-value>true</param-value>
+        </init-param>
+    </filter>
+    <filter-mapping>
+        <filter-name>characterEncodingFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
+    <!-- ==================================================================
+         2. Spring 容器：加载 applicationContext.xml（Service / DAO / 数据源 / 事务）
+         由 struts2-spring-plugin 把 Action 也交给 Spring 创建，
+         这样 Action 里可以直接 @Autowired 注入 Service。
+         ================================================================== -->
+    <context-param>
+        <param-name>contextConfigLocation</param-name>
+        <param-value>classpath:applicationContext.xml</param-value>
+    </context-param>
+    <listener>
+        <listener-class>org.springframework.web.context.ContextLoaderListener</listener-class>
+    </listener>
+
+    <!-- 系统初始化监听器：Spring 容器就绪后，加载非遗分类到 application 域，供全站导航使用。
+         必须放在 ContextLoaderListener 之后。 -->
+    <listener>
+        <listener-class>com.heritage.listener.InitListener</listener-class>
+    </listener>
+
+    <!-- 订单超时自动取消定时任务：每 5 分钟扫描超过 30 分钟未支付的订单 -->
+    <listener>
+        <listener-class>com.heritage.listener.OrderTimeoutListener</listener-class>
+    </listener>
+
+    <!-- ==================================================================
+         3. Struts2 核心过滤器（Controller 入口，映射 /* 接管所有请求）
+         2.5 版本使用 StrutsPrepareAndExecuteFilter 一个类完成 准备 + 执行
+         非 Action 请求（*.css / *.js / upload/*）会放行给 Tomcat 默认 Servlet 处理
+         ================================================================== -->
+    <filter>
+        <filter-name>struts2</filter-name>
+        <filter-class>org.apache.struts2.dispatcher.filter.StrutsPrepareAndExecuteFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>struts2</filter-name>
+        <url-pattern>/*</url-pattern>
+        <!-- 直接转发与请求分发都要经过 Struts2（forward 用于 welcome-file，request 用于错误页转发） -->
+        <dispatcher>REQUEST</dispatcher>
+        <dispatcher>FORWARD</dispatcher>
+    </filter-mapping>
+
+    <!-- 4. Druid 监控：Web 应用 SQL/URI 统计过滤器 -->
+    <filter>
+        <filter-name>druidWebStatFilter</filter-name>
+        <filter-class>com.alibaba.druid.support.http.WebStatFilter</filter-class>
+        <init-param>
+            <param-name>exclusions</param-name>
+            <param-value>*.js,*.gif,*.jpg,*.png,*.css,*.ico,/druid/*</param-value>
+        </init-param>
+    </filter>
+    <filter-mapping>
+        <filter-name>druidWebStatFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
+    <!-- 4.1 Druid 监控面板：/druid/index.html，账号 admin / 123456 -->
+    <servlet>
+        <servlet-name>druidStatView</servlet-name>
+        <servlet-class>com.alibaba.druid.support.http.StatViewServlet</servlet-class>
+        <init-param>
+            <param-name>loginUsername</param-name>
+            <param-value>admin</param-value>
+        </init-param>
+        <init-param>
+            <param-name>loginPassword</param-name>
+            <param-value>123456</param-value>
+        </init-param>
+        <init-param>
+            <param-name>allow</param-name>
+            <param-value></param-value>
+        </init-param>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>druidStatView</servlet-name>
+        <url-pattern>/druid/*</url-pattern>
+    </servlet-mapping>
+
+    <!-- 5. 会话超时 30 分钟 -->
+    <session-config>
+        <session-timeout>30</session-timeout>
+    </session-config>
+
+    <!-- 5. 欢迎页：根路径 / 先命中 index.jsp，由它转发到首页 Action（保证首页数据完整） -->
+    <welcome-file-list>
+        <welcome-file>index.jsp</welcome-file>
+    </welcome-file-list>
+
+    <!-- 6. 错误页 -->
+    <error-page>
+        <error-code>404</error-code>
+        <location>/WEB-INF/jsp/common/error.jsp</location>
+    </error-page>
+    <error-page>
+        <error-code>500</error-code>
+        <location>/WEB-INF/jsp/common/error.jsp</location>
+    </error-page>
+
+</web-app>
