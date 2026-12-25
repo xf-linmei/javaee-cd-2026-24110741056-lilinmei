@@ -120,14 +120,20 @@ Heritage/
 
 ---
 
-## 四、部署运行步骤
+## 四、部署指南（含数据库初始化）
 
-### 1. 准备数据库
+### 1. 初始化数据库
 ```bash
 # 在项目根目录执行（Windows 用 cmd，PowerShell 不支持 < 重定向）
 mysql -uroot -p --default-character-set=utf8mb4 < db/heritage.sql
 ```
-或在 Navicat / IDEA 数据库控制台中直接执行 `db/heritage.sql` 内容。
+或在 Navicat / IDEA 数据库控制台中直接执行 `db/heritage.sql` 内容。该脚本会自动 `CREATE DATABASE IF NOT EXISTS heritage`、建 9 张表并写入预置数据（4 个非遗分类、12 件文创商品、admin/test 演示账号），可重复执行重置数据。
+
+初始化后验证：
+```bash
+mysql -uroot -p -e "USE heritage; SHOW TABLES; SELECT COUNT(*) FROM category; SELECT COUNT(*) FROM product;"
+```
+应看到 9 张表、4 条分类、12 件商品。`db/heritage.sql` 与 `src/main/resources/sql/heritage.sql` 内容完全一致，可用 `diff -q db/heritage.sql src/main/resources/sql/heritage.sql` 校验。
 
 > 首次运行前，把 `src/main/resources/jdbc.properties.example` 复制为 `src/main/resources/jdbc.properties`，并按本机 MySQL 账号密码填写 `jdbc.username` / `jdbc.password`（该文件含本地凭据，已被 `.gitignore` 排除，不纳入版本库）。
 
