@@ -68,6 +68,11 @@ public class OrderAction extends BaseAction {
 
     /** 模拟支付：待付款 → 待发货 */
     public String pay() {
+        Orders temp = orderService.getOrderDetail(orderId);
+        if (temp == null || !temp.getUserId().equals(getLoginUserId())) {
+            setFlashMsg("操作失败：订单不存在或无权操作");
+            return SUCCESS;
+        }
         int rows = orderService.payOrder(orderId);
         setFlashMsg(rows > 0 ? "支付成功，商家即将发货" : "支付失败：只有待付款的订单可以支付");
         return SUCCESS;
